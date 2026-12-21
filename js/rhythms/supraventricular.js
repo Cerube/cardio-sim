@@ -77,15 +77,21 @@
     const purkLWaves = qrsStarts.map((q) => ({ start: M.wrapTime(q - 2, dur), end: M.wrapTime(q + 60, dur), tail: 48 }));
     const purkRWaves = qrsStarts.map((q) => ({ start: M.wrapTime(q, dur), end: M.wrapTime(q + 64, dur), tail: 48 }));
 
-    const rvContSpecs = qrsStarts.map((q) => ({
+    // Preceding RR interval for each beat determines diastolic filling (Frank-Starling preload -> variable stroke volume / 脉搏短绌!)
+    const prevRRs = qrsStarts.map((_, idx) => rrs[(idx + rrs.length - 1) % rrs.length]);
+    const beatAmps = prevRRs.map((prr) => M.clamp(0.42 + 0.56 * (prr / meanRR), 0.7, 1.14));
+
+    const rvContSpecs = qrsStarts.map((q, idx) => ({
       start: M.wrapTime(q + 34, dur),
       peak: M.wrapTime(q + qrsDur + stDur + 14, dur),
-      end: M.wrapTime(q + qrsDur + stDur + tDur + 26, dur)
+      end: M.wrapTime(q + qrsDur + stDur + tDur + 26, dur),
+      amp: beatAmps[idx]
     }));
-    const lvContSpecs = qrsStarts.map((q) => ({
+    const lvContSpecs = qrsStarts.map((q, idx) => ({
       start: M.wrapTime(q + 30, dur),
       peak: M.wrapTime(q + qrsDur + stDur + 20, dur),
-      end: M.wrapTime(q + qrsDur + stDur + tDur + 34, dur)
+      end: M.wrapTime(q + qrsDur + stDur + tDur + 34, dur),
+      amp: beatAmps[idx]
     }));
 
     const channels = H.cloneChannels({
@@ -126,15 +132,15 @@
       const tEnd = Math.min(dur, qEnd + stDur + tDur);
       segments.push({
         id: `qrs_${idx}`,
-        groupId: idx === 1 ? 'qrs_long' : 'qrs',
+        groupId: idx === 2 ? 'qrs_long' : 'qrs',
         label: `第${idx + 1}搏 QRS`,
         shortLabel: `QRS${idx + 1}`,
         startMs: q,
         endMs: qEnd,
         color: '#38bdf8',
-        title: `房颤下传第 ${idx + 1} 搏（RR 间期不规则：${rrs[idx]} ms）`,
+        title: `房颤下传第 ${idx + 1} 搏（前 RR 间期：${prevRRs[idx]} ms${idx === 1 ? ' · 短间歇弱搏' : idx === 2 ? ' · 长间歇强搏' : ''}）`,
         electrical: '一次房颤冲动恰好越过房室结不应期，沿正常希浦系统快速下传，形成形态正常的窄 QRS 波群。',
-        mechanical: '左右心室正常同步收缩射血，但因每次充盈时间长短不一，搏出量强弱不等（脉搏短绌）。'
+        mechanical: '左右心室同步收缩，但因前次舒张充盈时间长短不一（Frank-Starling 机制），短 RR 后搏出量偏弱、长 RR 后搏出量增强（脉搏短绌）。'
       });
       segments.push({
         id: `stt_${idx}`,
@@ -181,8 +187,8 @@
       let mv = fWaveNoise(t);
       for (let i = 0; i < qrsStarts.length; i++) {
         const q = qrsStarts[i];
-        // Slight physiological amplitude variance with variable diastolic filling
-        const ampScale = i === 1 ? 1.06 : i === 0 ? 0.94 : 1.0;
+        // Slight physiological amplitude variance matching preceding RR filling (beat 1 = shortest RR, beat 2 = longest RR)
+        const ampScale = i === 2 ? 1.06 : i === 1 ? 0.93 : 1.0;
         mv += H.narrowQRSAt(t, q, qrsDur, dur, ampScale);
         mv += H.tWaveAt(t, q + qrsDur + stDur, tDur, dur, 0.27 * ampScale);
       }
@@ -362,9 +368,9 @@
 
     const jumpTargets = [
       { id: 'fwave', label: 'f波颤动基线', startMs: segments[0].startMs, endMs: segments[0].endMs, color: '#fb923c' },
-      { id: 'qrs', label: '短RR下传', startMs: qrsStarts[0], endMs: qrsStarts[0] + qrsDur, color: '#38bdf8' },
-      { id: 'qrs_long', label: '长RR下传', startMs: qrsStarts[1], endMs: qrsStarts[1] + qrsDur, color: '#a78bfa' },
-      { id: 't', label: 'ST-T复极', startMs: qrsStarts[1] + qrsDur, endMs: qrsStarts[1] + qrsDur + stDur + tDur, color: '#34d399' }
+      { id: 'qrs', label: '短RR弱搏', startMs: qrsStarts[1], endMs: qrsStarts[1] + qrsDur, color: '#38bdf8' },
+      { id: 'qrs_long', label: '长RR强搏', startMs: qrsStarts[2], endMs: qrsStarts[2] + qrsDur, color: '#a78bfa' },
+      { id: 't', label: 'ST-T复极', startMs: qrsStarts[2] + qrsDur, endMs: qrsStarts[2] + qrsDur + stDur + tDur, color: '#34d399' }
     ];
 
     return {
@@ -393,7 +399,8 @@
   // 2. ATRIAL FLUTTER 3:1 (心房扑动 3:1)
   // ===========================================================================
   function computeFlutterCycle(hrInput) {
-    const hr = M.clamp(Math.round(hrInput || 100), 75, 125); // Ventricular HR (Atrial = 3 * HR ≈ 300 BPM)
+    // Clamp ventricular HR to 85-112 BPM so 3:1 atrial flutter rate stays strictly within classic 255-336/min (250-350/min)!
+    const hr = M.clamp(Math.round(hrInput || 100), 85, 112);
     const rr = Math.round(60000 / hr);
     const fPeriod = rr / 3; // e.g., 200 ms at 100 BPM (300/min atrial flutter rate!)
     const dur = rr * 2; // 2 ventricular beats = 6 classic sawtooth F-waves!
@@ -428,7 +435,7 @@
     const channels = H.cloneChannels({
       sa: { ecgLink: '被右房大折返环超速抑制', ionMechanism: '右心房三尖瓣环逆钟向大折返环（约 300 次/分）主导节律，窦房结被超速抑制。' },
       atrium: { ecgLink: '形成规律锯齿状扑动 F波（~300次/分）', ionMechanism: '心房肌呈极快但高度规律的循环除极，体表 II 导联呈现典型连续锯齿状 F波（无等电位基线）。' },
-      av: { ecgLink: '生理不应期呈 3:1 规律过滤下传', ionMechanism: '每 3 个心房扑动波中前 2 个遇房室结绝对不应期受阻，仅第 3 个得以完整下传至希浦系统。' }
+      av: { ecgLink: '生理不应期呈 3:1 规律过滤下传', ionMechanism: '每 3 个心房扑动波中仅 1 个得以完整下传至希浦系统，其余 2 个遇房室结不应期受阻（临床 2:1 或 4:1 下传更常见，此处以 3:1 清晰展示连续锯齿 F波）。' }
     });
 
     const segments = [
@@ -697,8 +704,9 @@
           avNode: { intensity: M.clamp(0.4 + ((avAP.mv + 52) / 60) * 0.6, 0, 1), mv: avAP.mv, phase: avAP.phase }
         },
         pathways: {
-          internodal: H.evalMultiWave(t, dur, retroAtriaOnsets.map((o) => ({ start: o - 12, end: o + 34, tail: 26 }))),
-          bachmann: H.evalMultiWave(t, dur, retroAtriaOnsets.map((o) => ({ start: o - 8, end: o + 38, tail: 26 }))),
+          // Retrograde atrial activation sweeps UPWARD from AV node back toward SA node / atria!
+          internodal: Object.assign({}, H.evalMultiWave(t, dur, retroAtriaOnsets.map((o) => ({ start: o - 12, end: o + 34, tail: 26 }))), { reverse: true }),
+          bachmann: H.evalMultiWave(t, dur, retroAtriaOnsets.map((o) => ({ start: o - 4, end: o + 40, tail: 26 }))),
           hisBundle: H.evalMultiWave(t, dur, qrsStarts.map((q) => ({ start: q - 18, end: q - 2, tail: 26 }))),
           leftBundle: H.evalMultiWave(t, dur, qrsStarts.map((q) => ({ start: q - 10, end: q + 12, tail: 30 }))),
           rightBundle: H.evalMultiWave(t, dur, qrsStarts.map((q) => ({ start: q - 8, end: q + 14, tail: 30 }))),
@@ -817,8 +825,8 @@
     category: 'abnormal',
     badge: '大折返心律',
     defaultHR: 100,
-    hrRange: { min: 75, max: 125 },
-    description: '右心房大折返环产生约 300 次/分规律锯齿状 F波，房室结以 3:1 比例规律下传心室。',
+    hrRange: { min: 85, max: 112 },
+    description: '右心房大折返环产生 255~336 次/分规律锯齿状 F波，房室结以 3:1 比例规律下传心室（临床 2:1/4:1 更常见，此处取 3:1 便于观察 F波）。',
     computeCycle: computeFlutterCycle
   });
 

@@ -99,7 +99,7 @@
       name: '肺动脉 (Pulmonary Artery)',
       channelId: null,
       flowKey: 'pa',
-      desc: '起自右心室流出道：右室收缩射血期肺动脉瓣开放，出现高流量蓝色双箭射血峰；舒张期血流归零。'
+      desc: '起自右心室流出道：右室射血期肺动脉瓣开放，出现高流速蓝色双箭射血峰（低压肺循环，但每搏输出量与主动脉相等）；舒张期瓣膜关闭后射血暂停。'
     },
     'pulmonary-veins': {
       name: '肺静脉 (Pulmonary Veins)',
@@ -111,7 +111,7 @@
       name: '主动脉 (Aorta)',
       channelId: null,
       flowKey: 'aorta',
-      desc: '起自左心室：左室强力收缩射血时主动脉弓及三大分支涌现最高流量红色双箭射血峰，远强于静脉回流。'
+      desc: '起自左心室：左室强力射血期主动脉瓣开放，高压高速瞬时射血峰使主动脉弓及三大分支涌现最粗红色双箭（收缩期瞬时流速远高于持续回流的静脉，全周期总心输出量与肺循环相等）。'
     }
   };
 
@@ -1564,10 +1564,11 @@
       const headPx = M.clamp(waveState.head, 0, 1) * len;
       const tailPx = M.clamp(waveState.tail, 0, 1) * len;
       const segLen = Math.max(8, headPx - tailPx);
+      const startPx = waveState.reverse ? Math.max(0, len - headPx) : tailPx;
 
       path.style.opacity = (0.3 + 0.7 * waveState.intensity).toFixed(3);
       path.style.strokeDasharray = `${segLen.toFixed(1)} ${(len + 40).toFixed(1)}`;
-      path.style.strokeDashoffset = `${(-tailPx).toFixed(1)}`;
+      path.style.strokeDashoffset = `${(-startPx).toFixed(1)}`;
     }
 
     _updateValves(valves) {

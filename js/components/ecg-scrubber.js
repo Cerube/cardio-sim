@@ -29,8 +29,8 @@
       this.height = 148;
       this.dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
-      // Voltage range for Lead II ECG: -0.45 mV to +1.55 mV (span 2.0 mV)
-      this.vMin = -0.48;
+      // Default calibrated Lead II voltage range; auto-expands cleanly for deep negative ectopic QRS / VF troughs
+      this.vMin = -0.58;
       this.vMax = 1.56;
       this.topBandH = 22;
       this.bottomAxisH = 22;
@@ -56,10 +56,18 @@
       const dur = this.cycle.durationMs;
       const steps = Math.min(1400, Math.max(640, Math.round(dur * 0.65)));
       const pts = new Array(steps + 1);
+      let minMv = 0;
+      let maxMv = 1.0;
       for (let i = 0; i <= steps; i++) {
         const t = (i / steps) * dur;
-        pts[i] = { t, mv: this.cycle.sampleECG(t).mv };
+        const mv = this.cycle.sampleECG(t).mv;
+        if (mv < minMv) minMv = mv;
+        if (mv > maxMv) maxMv = mv;
+        pts[i] = { t, mv };
       }
+      // Keep standard Lead II range for normal positive strips; expand smoothly for deep negative PVC/VT/VF waveforms
+      this.vMin = minMv < -0.52 ? Math.max(-1.65, Math.floor((minMv - 0.14) * 10) / 10) : -0.58;
+      this.vMax = maxMv > 1.44 ? Math.min(2.1, Math.ceil((maxMv + 0.14) * 10) / 10) : 1.56;
       this._samples = pts;
     }
 
@@ -194,7 +202,9 @@
         }
       }
       // Minor horizontal lines (every 0.1 mV)
-      for (let mv = -0.4; mv <= 1.51; mv += 0.1) {
+      const mvStartMinor = Math.ceil(this.vMin * 10) / 10;
+      const mvEndMinor = Math.floor(this.vMax * 10) / 10;
+      for (let mv = mvStartMinor; mv <= mvEndMinor + 0.001; mv += 0.1) {
         const rounded = Math.round(mv * 10) / 10;
         if (Math.abs(rounded % 0.5) < 0.01) continue;
         const y = Math.round(this.mvToY(rounded)) + 0.5;
@@ -213,7 +223,9 @@
         ctx.lineTo(x, plotBottom);
       }
       // Major horizontal lines (every 0.5 mV)
-      for (let mv = 0; mv <= 1.51; mv += 0.5) {
+      const mvStartMajor = Math.ceil(this.vMin * 2) / 2;
+      const mvEndMajor = Math.floor(this.vMax * 2) / 2;
+      for (let mv = mvStartMajor; mv <= mvEndMajor + 0.001; mv += 0.5) {
         const y = Math.round(this.mvToY(mv)) + 0.5;
         ctx.moveTo(plotLeft, y);
         ctx.lineTo(plotRight, y);
@@ -358,14 +370,19 @@
       // Subtle voltage scale labels on left edge inside plot
       ctx.font = '500 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'left';
+      ctx.textBaseline = 'bottom';
       ctx.fillStyle = pal ? pal.scaleText : 'rgba(148, 163, 184, 0.58)';
-      ctx.fillText('+1.0mV', plotLeft + 3, this.mvToY(1.0) - 6);
-      ctx.fillText('0mV', plotLeft + 3, yZero - 6);
+      ctx.fillText('+1.0mV', plotLeft + 3, this.mvToY(1.0) - 3);
+      ctx.fillText('0mV', plotLeft + 3, yZero - 3);
+      if (this.vMin <= -1.0) {
+        ctx.fillText('-1.0mV', plotLeft + 3, this.mvToY(-1.0) - 3);
+      }
+      ctx.textBaseline = 'middle';
 
-      // Calibration badge top-right inside plot
+      // Calibration badge top-right inside plot (always accurate across single- and multi-beat strips)
       ctx.textAlign = 'right';
       ctx.fillStyle = pal ? pal.calText : 'rgba(148, 163, 184, 0.52)';
-      ctx.fillText('25 mm/s · 10 mm/mV', plotRight - 4, plotTop + 11);
+      ctx.fillText('大格 200ms · 0.5mV', plotRight - 4, plotTop + 11);
 
       // 7. Hover Ghost Hairline (when hovering without dragging)
       if (this.hoverTime !== null && !this.isDragging) {

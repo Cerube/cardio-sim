@@ -104,7 +104,7 @@
       maxScale: 40,
       ecgLink: '0期=QRS · 2期=ST段 · 3期=T波',
       ionMechanism:
-        '0期快 Na⁺ 内流形成 QRS波群；2期平台期对应等电位 ST段；心外膜先于心内膜复极形成正向 T波（异常除极顺序常伴继发 T波倒置）。',
+        '0期快 Na⁺ 内流形成 QRS波群；2期平台期对应等电位 ST段；心外膜先于心内膜复极形成正向 T波（异常除极顺序常伴继发 ST-T 改变，T波与 QRS 主波方向相反）。',
       heartTargets: ['rv', 'lv', 'septum']
     }
   ];

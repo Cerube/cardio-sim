@@ -16,8 +16,8 @@
     const sqrtRR = Math.sqrt(rr / 1000);
     const isTachy = mode === 'tachy';
 
-    // Physiological interval scaling across wide heart rates (38 - 160 BPM)
-    const pStart = Math.round(M.clamp(rr * (isTachy ? 0.08 : 0.095), 34, 115));
+    // Physiological interval scaling across wide heart rates (38 - 155 BPM)
+    const pStart = Math.round(M.clamp(rr * (isTachy ? 0.058 : 0.095), 22, 115));
     const pDur = Math.round(M.clamp(92 - (hr - 75) * 0.18, 72, 102));
     const pEnd = pStart + pDur;
 
@@ -26,7 +26,7 @@
     const qrsDur = Math.round(M.clamp(90 - (hr - 75) * 0.08, 80, 96));
     const qrsEnd = qrsStart + qrsDur;
 
-    const qtInterval = Math.min(Math.round(402 * sqrtRR), Math.round(rr - pStart - prInterval - (isTachy ? 28 : 120)));
+    const qtInterval = Math.min(Math.round(402 * sqrtRR), Math.round(rr - pStart - prInterval - (isTachy ? 14 : 120)));
     const tEnd = qrsStart + qtInterval;
     const tDur = Math.round(qtInterval * 0.44);
     const stEnd = Math.max(qrsEnd + 24, tEnd - tDur);
@@ -56,7 +56,7 @@
         onset: saOnset,
         upstrokeDur: isTachy ? 38 : 56,
         repolDur: isTachy ? 88 : 132,
-        mdp: -60,
+        mdp: isTachy ? -58 : -66,
         threshold: -40,
         peak: 10,
         phase4Power: isTachy ? 1.15 : 1.75
@@ -492,9 +492,9 @@
     category: 'warning',
     badge: '心率过速',
     defaultHR: 125,
-    hrRange: { min: 105, max: 160 },
+    hrRange: { min: 105, max: 155 },
     description: '窦房结起搏频率 >100 次/分，传导路径与波群形态正常，主要表现为 TP 舒张段明显缩短。',
-    computeCycle: (hr) => buildSinusVariantCycle('sinus-tachycardia', hr, 105, 160, 'tachy')
+    computeCycle: (hr) => buildSinusVariantCycle('sinus-tachycardia', hr, 105, 155, 'tachy')
   });
 
   CardioSim.RhythmRegistry.register({

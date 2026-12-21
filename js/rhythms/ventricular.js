@@ -50,7 +50,8 @@
     ];
 
     const hisOnsets = [q1 - 22, q3 - 22].map((x) => M.wrapTime(x, dur));
-    const purkOnsets = [q1 - 2, pvcStart + 30, q3 - 2].map((x) => M.wrapTime(x, dur));
+    // Purkinje fast network drives normal sinus beats (Q1 & Q3); ectopic LV PVC spreads slowly via working myocardium!
+    const purkOnsets = [q1 - 2, q3 - 2].map((x) => M.wrapTime(x, dur));
     // During PVC, LV fires FIRST (ectopic focus!) and RV follows ~54 ms later via slow myocardial spread
     const lvOnsets = [q1 + 11, pvcStart + 4, q3 + 11];
     const rvOnsets = [q1 + 15, pvcStart + 58, q3 + 15];
@@ -58,16 +59,16 @@
 
     const channels = H.cloneChannels({
       ventricle: {
-        name: '心室肌（室早异位对比）',
+        name: '心室肌（室早对比）',
         cellType: '实线左室(异位先发) / 虚线右室(慢传滞后)',
-        ecgLink: '提前宽大畸形 QRS（无相关P波）+ T波倒置 + 完全代偿间歇',
-        ionMechanism: '左心室异位起搏点提前自主除极（无窦性 P波引导），经心肌缓慢跨室传至右室形成宽大畸形 QRS 与反向 T波；随后的窦性 P2 落入不应期形成完全代偿间歇。'
+        ecgLink: '提前宽大畸形 QRS（无相关P波）+ 反向直立 T波 + 完全代偿间歇',
+        ionMechanism: '左室心尖侧壁异位起搏点提前自主除极（无窦性 P波引导），冲动向上向右跨室缓慢扩布（背离 II 导联轴），形成宽大负向畸形 QRS 与反向高大直立 T波；随后的窦性 P2 落入不应期形成完全代偿间歇。'
       }
     });
 
     const segments = [
       { id: 'sinus1', groupId: 'sinus1', label: '正常窦搏1', shortLabel: '窦搏1', startMs: 0, endMs: pvcStart, color: '#34d399', title: '第 1 搏 · 正常窦性心搏', electrical: '窦房结正常起搏，经房室结与希浦系统形成标准 P-QRS-T 波形。', mechanical: '四腔室按正常生理时序依次收缩。' },
-      { id: 'pvc', groupId: 'pvc', label: '室性早搏(PVC)', shortLabel: 'PVC宽大畸形!', startMs: pvcStart, endMs: pvcStart + pvcQrsDur + pvcTDur, color: '#f43f5e', title: '室性早搏 (PVC) · 左室异位灶提前抢发（无相关 P波）', electrical: '左室壁异位兴奋灶（红色星芒）提前自主除极，未走希浦高速通路而是经心肌慢传至右室：产生宽大畸形 QRS（148 ms）及方向相反的深大倒置 T波！', mechanical: '左室提前无效/低效抢跳（舒张充盈不足导致每搏量下降，常感“心脏咯噔一下”），右室滞后跟进。' },
+      { id: 'pvc', groupId: 'pvc', label: '室性早搏(PVC)', shortLabel: 'PVC宽大畸形!', startMs: pvcStart, endMs: pvcStart + pvcQrsDur + pvcTDur, color: '#f43f5e', title: '室性早搏 (PVC) · 左室异位灶提前抢发（无相关 P波）', electrical: '左室心尖侧壁异位兴奋灶（红色星芒）提前自主除极，未走希浦高速通路而是经普通心肌向右上慢传至右室：II 导联产生宽大负向畸形 QRS（148 ms）及与主波方向相反的高大直立 T波！', mechanical: '左室提前低效抢跳（舒张充盈不足导致每搏量下降，常感“心脏咯噔一下”），右室滞后跟进。' },
       { id: 'pause', groupId: 'pause', label: '完全代偿间歇', shortLabel: '完全代偿间歇', startMs: pvcStart + pvcQrsDur + pvcTDur, endMs: p3, color: '#a78bfa', title: '完全代偿间歇（窦性 P2 落入不应期受阻）', electrical: '原本按时到来的第 2 个窦性 P波遭遇室早后心室不应期而未能下传，但未重整窦房结周期，故前、后两正常 R波间距恰好等于 2 倍正常 RR！', mechanical: '长间歇使心室高度充盈，紧随其后的正常窦搏收缩力增强（患者常感停顿后猛跳一下）。' },
       { id: 'sinus3', groupId: 'sinus3', label: '恢复窦搏', shortLabel: '恢复窦搏', startMs: p3, endMs: dur, color: '#38bdf8', title: '恢复正常窦性心搏（代偿后强搏）', electrical: '窦房结按原有节律准时发放第 3 搏，经正常传导系统激动双心室。', mechanical: '经过长代偿间歇充分充盈，双心室恢复有力同步射血。' }
     ];
@@ -84,9 +85,8 @@
       mv += H.tWaveAt(t, q1 + qrsDur + stDur, tDur, dur, 0.31);
       mv += H.narrowQRSAt(t, q3, qrsDur, dur, 1.06);
       mv += H.tWaveAt(t, q3 + qrsDur + stDur, tDur, dur, 0.32);
-      // Wide bizarre PVC (negative/bizarre wide QRS + tall discordant positive or tall wide R + deep negative T)
-      // Classic tall broad bizarre R + deep inverted T in Lead II!
-      mv += H.wideEctopicBeatAt(t, pvcStart, pvcQrsDur, pvcTDur, dur, 1);
+      // Wide bizarre LV apical-lateral PVC: vector moves superior-rightward away from Lead II (+60°) -> deep negative wide QRS + discordant upright T wave!
+      mv += H.wideEctopicBeatAt(t, pvcStart, pvcQrsDur, pvcTDur, dur, -1);
       return { mv };
     }
 
@@ -234,16 +234,18 @@
 
     const channels = H.cloneChannels({
       sa: { ecgLink: '仍按慢速独立起搏（房室分离）', ionMechanism: '窦房结仍以正常偏慢节律独立发放冲动激动心房，但无法下传已被高频室速占据的心室。' },
+      his: { ecgLink: '未主导传导（心室异位折返旁路控制）', ionMechanism: '室性心动过速由心室肌内部折返环直接驱动，正常希浦前向传导不再主导心室激动。' },
+      purkinje: { ecgLink: '未主导传导（心肌逐格缓慢扩布致 QRS 增宽）', ionMechanism: '冲动绕开希浦高速传导网，直接沿心室工作心肌扩布，因此体表形成连续宽大畸形 QRS（>140 ms）。' },
       ventricle: {
         name: '心室肌（室速折返）',
         cellType: '左室折返先发(实线) / 右室跟进(虚线)',
-        ecgLink: '连续宽大畸形 QRS (>140ms) · 高频 150~210 次/分',
-        ionMechanism: '心室心肌瘢痕/缺血区折返环以极高频率自主驱动全心室连续宽大畸形除极，极易恶化为心室颤动！'
+        ecgLink: '连续宽大负向 QRS (>140ms) + 反向直立 T波 · 150~210 次/分',
+        ionMechanism: '左室心尖侧壁瘢痕/缺血区折返环以极高频率驱动全心室连续除极（单个心肌细胞仍为快 Na⁺ 0期，但跨室心肌慢传形成宽大负向畸形 QRS 与反向 T波），极易恶化为室颤！'
       }
     });
 
     const segments = [
-      { id: 'vt1', groupId: 'vt', label: '连续宽QRS室速', shortLabel: '宽QRS室速1', startMs: 0, endMs: vtOnsets[1], color: '#f43f5e', title: `单形性室性心动过速 (${hr} BPM) · 危急宽 QRS`, electrical: '心室异位折返环（红色星芒）高速发放连续宽大畸形 QRS 波群（无正常希浦传导），T波与主波方向相反。', mechanical: '心室高速浅表搏动且失去房室协调，心输出量骤降，易诱发低血压休克或阿-斯发作！' },
+      { id: 'vt1', groupId: 'vt', label: '连续宽QRS室速', shortLabel: '宽QRS室速1', startMs: 0, endMs: vtOnsets[1], color: '#f43f5e', title: `单形性室性心动过速 (${hr} BPM) · 危急宽 QRS`, electrical: '左室心尖侧壁异位折返环（红色星芒）高速发放连续宽大畸形 QRS（II 导联主波向下、无正常希浦传导），继发 T波与主波方向相反呈高大直立。', mechanical: '心室高速浅表搏动且失去房室协调，心输出量骤降，易诱发低血压休克或阿-斯发作！' },
       { id: 'vt2', groupId: 'dissoc', label: '伴房室分离', shortLabel: '房室分离', startMs: vtOnsets[1], endMs: vtOnsets[2], color: '#fb923c', title: '室速典型特征 · 房室分离（心房慢跳、心室急跳）', electrical: '可见左右心房独立以慢频除极收缩，与高速狂奔的心室完全脱节——房室分离是鉴别室速与室上速伴差传的金标准。', mechanical: '房室瓣在心室急跳期间难以充分开放充盈。' },
       { id: 'vt3', groupId: 'vt', label: '连续宽QRS', shortLabel: '宽QRS室速3', startMs: vtOnsets[2], endMs: vtOnsets[3], color: '#f43f5e', title: '持续单形性宽大畸形波群', electrical: '每个宽大 QRS 形态一致（单形性室速），连续快速循环。', mechanical: '灌注严重不足，需紧急复律或药物终止。' },
       { id: 'vt4', groupId: 'vt', label: '连续宽QRS', shortLabel: '宽QRS室速4', startMs: vtOnsets[3], endMs: dur, color: '#f43f5e', title: '持续室性心动过速', electrical: '心室肌几乎无静息期，刚完成复极立即被下一折返波再次除极。', mechanical: '射血分数显著降低，随时有演变为室颤的风险。' }
@@ -253,11 +255,12 @@
       const t = M.wrapTime(tMs, dur);
       let mv = 0;
       pOnsets.forEach((p) => { mv += H.pWaveAt(t, p, 82, dur, 0.12); });
-      vtOnsets.forEach((o) => { mv += H.wideEctopicBeatAt(t, o, vQrsDur, vTDur, dur, 1); });
+      // Lower-lateral LV VT focus -> predominantly negative wide QRS in Lead II + discordant upright T wave
+      vtOnsets.forEach((o) => { mv += H.wideEctopicBeatAt(t, o, vQrsDur, vTDur, dur, -1); });
       return { mv };
     }
 
-    const vBase = { rest: -88, peak: 26, notch: 10, dome: 12, plateauEnd: -4, upstrokeDur: 10, phase1Dur: 10, phase2Dur: Math.round(vRR * 0.34), phase3Dur: Math.round(vRR * 0.34) };
+    const vBase = { rest: -88, peak: 26, notch: 10, dome: 12, plateauEnd: -4, upstrokeDur: 4, phase1Dur: 10, phase2Dur: Math.round(vRR * 0.34), phase3Dur: Math.round(vRR * 0.34) };
     const atrBase = { rest: -85, peak: 20, notch: 8, plateauEnd: -16, upstrokeDur: 4, phase1Dur: 12, phase2Dur: 80, phase3Dur: 82 };
 
     const lvOnsets = vtOnsets;
@@ -268,8 +271,8 @@
       if (channelId === 'sa') return H.evalMultiSlowAP(t, dur, pOnsets.map((p) => M.wrapTime(p - 20, dur)), { isPacemaker: true, upstrokeDur: 50, repolDur: 118, mdp: -60, threshold: -40, peak: 10, phase4Power: 1.45 });
       if (channelId === 'atrium') return H.evalMultiFastAP(t, dur, pOnsets, atrBase);
       if (channelId === 'av') return H.evalMultiSlowAP(t, dur, pOnsets.map((p) => ({ onset: p + 40, ampScale: 0.45, upstrokeDur: 46, repolDur: 78 })), { isPacemaker: false, upstrokeDur: 46, repolDur: 78, mdp: -62, threshold: -54, peak: 5, phase4Power: 1.6 });
-      if (channelId === 'his') return { mv: -88, norm: 0, phase: '4', phaseLabel: '未主导传导', isDepolarizing: false, isActive: false };
-      if (channelId === 'purkinje') return H.evalMultiFastAP(t, dur, vtOnsets.map((o) => M.wrapTime(o + 22, dur)), Object.assign({}, vBase, { peak: 24 }));
+      if (channelId === 'his') return { mv: -90, norm: 0, phase: '4', phaseLabel: '未主导传导', isDepolarizing: false, isActive: false };
+      if (channelId === 'purkinje') return { mv: -90, norm: 0, phase: '4', phaseLabel: '未主导传导', isDepolarizing: false, isActive: false };
       const lv = H.evalMultiFastAP(t, dur, lvOnsets, vBase);
       const rv = H.evalMultiFastAP(t, dur, rvOnsets, vBase);
       return Object.assign({}, lv, { secondaryMv: rv.mv, secondaryNorm: rv.norm, secondaryPhase: rv.phase });
@@ -476,7 +479,7 @@
     badge: '异位早搏',
     defaultHR: 75,
     hrRange: { min: 55, max: 95 },
-    description: '正常窦搏后左室异位灶提前发放宽大畸形 QRS（无相关 P波、T波倒置），继以完全代偿间歇。',
+    description: '正常窦搏后左室心尖侧壁异位灶提前发放宽大畸形 QRS（无相关 P波、II 导联主波向下伴反向直立 T波），继以完全代偿间歇。',
     computeCycle: computePVCCycle
   });
 

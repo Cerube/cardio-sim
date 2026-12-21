@@ -61,8 +61,9 @@
       raMuscle: { type: 'fast', onset: raOnset, rest: -85, peak: 20, notch: 8, plateauEnd: -16, upstrokeDur: 4, phase1Dur: 12, phase2Dur: 82, phase3Dur: 84 },
       laMuscle: { type: 'fast', onset: laOnset, rest: -85, peak: 20, notch: 8, plateauEnd: -16, upstrokeDur: 4, phase1Dur: 12, phase2Dur: 82, phase3Dur: 84 },
       septumMuscle: { type: 'fast', onset: sepOnset, rest: -90, peak: 30, notch: 16, dome: 16, plateauEnd: 2, upstrokeDur: 3, phase1Dur: 10, phase2Dur: vPhase2, phase3Dur: vPhase3 },
-      rvMuscle: { type: 'fast', onset: rvOnset, rest: -90, peak: 28, notch: 12, dome: 14, plateauEnd: -1, upstrokeDur: isRBBB ? 12 : 3, phase1Dur: 12, phase2Dur: vPhase2 - (isRBBB ? 10 : 0), phase3Dur: vPhase3 },
-      lvMuscle: { type: 'fast', onset: lvOnset, rest: -90, peak: 30, notch: 14, dome: 15, plateauEnd: 1, upstrokeDur: isRBBB ? 3 : 14, phase1Dur: 12, phase2Dur: vPhase2 - (isRBBB ? 0 : 12), phase3Dur: vPhase3 }
+      // Individual ventricular myocytes retain fast Na+ Phase 0 upstroke (~3.5 ms); QRS widening reflects delayed cell-to-cell spatial spread!
+      rvMuscle: { type: 'fast', onset: rvOnset, rest: -90, peak: 28, notch: 12, dome: 14, plateauEnd: -1, upstrokeDur: isRBBB ? 3.5 : 3, phase1Dur: 12, phase2Dur: vPhase2 - (isRBBB ? 10 : 0), phase3Dur: vPhase3 },
+      lvMuscle: { type: 'fast', onset: lvOnset, rest: -90, peak: 30, notch: 14, dome: 15, plateauEnd: 1, upstrokeDur: isRBBB ? 3 : 3.5, phase1Dur: 12, phase2Dur: vPhase2 - (isRBBB ? 0 : 12), phase3Dur: vPhase3 }
     };
 
     const channels = H.cloneChannels({
@@ -77,8 +78,8 @@
         cellType: isRBBB ? '实线左室(先) / 虚线右室(延迟+58ms)' : '实线右室(先) / 虚线左室(延迟+66ms)',
         ecgLink: isRBBB ? '宽QRS(粗钝S波) · 左右室激动失同步' : '宽大顿挫R波 + 继发ST-T倒置 · 左室显著延迟',
         ionMechanism: isRBBB
-          ? '实线代表正常先除极的左心室肌，虚线代表延迟约 58 ms 后才缓慢除极的右心室肌；终端向右向量形成宽钝 S波。'
-          : '实线代表先除极的右心室肌，虚线代表延迟约 66 ms 才缓慢除极的左心室肌；除极顺序完全改写导致宽大 M 型 R波及继发 T波倒置。'
+          ? '单个工作心肌细胞的 0期快 Na⁺ 除极速度本身并未变慢，但右室无法走希浦高速网而经细胞间缓慢扩布，导致虚线所示右室肌整体启动延迟约 58 ms，II 导联终末呈宽钝 S波（V1 导联典型呈 rsR\' 型）。'
+          : '单个左室心肌细胞仍保持陡峭 0期快 Na⁺ 除极，但兴奋需跨室间隔经心肌细胞间缓慢扩布至左室（虚线延迟约 66 ms），改写除极顺序形成宽大顿挫 R波及继发 ST-T 反向（经典诊断常结合 V5/V6 导联）。'
       }
     });
 
@@ -111,8 +112,8 @@
         color: '#f43f5e',
         title: isRBBB ? `QRS 后半段 · 右心室延迟 +${delayMs} ms 缓慢除极（宽钝 S波）` : `QRS 后半段 · 左心室延迟 +${delayMs} ms 缓慢除极（宽顿挫 R波）`,
         electrical: isRBBB
-          ? '电激动跨心肌缓慢扩散至右心室，使 QRS 时限显著增宽至 142 ms，II 导联终末呈宽大粗钝 S波！'
-          : '电激动由右向左缓慢爬过肥厚左室壁，使 QRS 时限增宽至 150 ms，呈宽大顿挫切迹 R波！',
+          ? '电激动跨心肌缓慢扩散至右心室，使 QRS 时限显著增宽至 142 ms，II 导联终末呈宽大粗钝 S波（12 导联中 V1 典型呈 rsR\' M型波）！'
+          : '电激动由右向左缓慢爬过肥厚左室壁，使 QRS 时限增宽至 150 ms，单导联 II 近似呈现左室侧壁导联的宽大顿挫切迹 R波！',
         mechanical: isRBBB
           ? '右心室滞后于左室收缩射血，肺动脉瓣关闭延迟（临床闻及第二心音宽分裂）！'
           : '左心室明显滞后于右室收缩，出现心室机械失同步（严重者可致心衰，CRT 心脏再同步治疗靶点）。'
@@ -333,8 +334,8 @@
       purkinje: { type: 'fast', onset: purkOnset, rest: -90, peak: 35, notch: 4, dome: 9, plateauEnd: -4, upstrokeDur: 2.5, phase1Dur: 14, phase2Dur: vPhase2 + 12, phase3Dur: vPhase3 + 6 },
       raMuscle: { type: 'fast', onset: raOnset, rest: -85, peak: 20, notch: 8, plateauEnd: -16, upstrokeDur: 4, phase1Dur: 12, phase2Dur: 80, phase3Dur: 82 },
       laMuscle: { type: 'fast', onset: laOnset, rest: -85, peak: 20, notch: 8, plateauEnd: -16, upstrokeDur: 4, phase1Dur: 12, phase2Dur: 80, phase3Dur: 82 },
-      // Pre-excited LV base fires EARLY via Kent bundle (slower initial upstroke -> Delta wave!)
-      lvPreExcited: { type: 'fast', onset: deltaStart, rest: -90, peak: 28, notch: 14, dome: 15, plateauEnd: 1, upstrokeDur: 18, phase1Dur: 12, phase2Dur: vPhase2 + 34, phase3Dur: vPhase3 },
+      // Pre-excited LV base fires EARLY via Kent bundle; single-cell Phase 0 stays fast Na+ (~3.5 ms), while slurred ECG Delta wave comes from slow myocardial cell-to-cell spread!
+      lvPreExcited: { type: 'fast', onset: deltaStart, rest: -90, peak: 28, notch: 14, dome: 15, plateauEnd: 1, upstrokeDur: 3.5, phase1Dur: 12, phase2Dur: vPhase2 + 34, phase3Dur: vPhase3 },
       rvMuscle: { type: 'fast', onset: qrsFusionStart + 10, rest: -90, peak: 30, notch: 14, dome: 15, plateauEnd: 0, upstrokeDur: 3, phase1Dur: 11, phase2Dur: vPhase2, phase3Dur: vPhase3 },
       septumMuscle: { type: 'fast', onset: qrsFusionStart + 2, rest: -90, peak: 30, notch: 16, dome: 16, plateauEnd: 2, upstrokeDur: 3, phase1Dur: 10, phase2Dur: vPhase2, phase3Dur: vPhase3 }
     };
@@ -345,10 +346,10 @@
         ionMechanism: '房室结本身传导正常，但由于存在先天性房室附加旁路（Kent 束，紫色通路），冲动绕过房室结延搁提前激活左心室基底！'
       },
       ventricle: {
-        name: '心室肌（旁路预激对比）',
+        name: '心室肌（旁路预激）',
         cellType: '实线左室预激(δ波) / 虚线正常希浦激动',
         ecgLink: 'PR<120ms + 起始粗钝 δ波 + 宽大融合 QRS',
-        ionMechanism: '实线展示经 Kent 旁路提前缓慢除极的左室预激部位（形成起始斜坡状 Delta 波）；随后虚线所示正常希浦系冲动追上并融合完成全心室除极。'
+        ionMechanism: '实线展示经 Kent 旁路提前启动的左室预激部位（单细胞 0期仍为快 Na⁺ 除极，但未走希浦网只能沿普通心肌逐格缓慢扩布，故体表 QRS 起始画出斜坡状 δ波）；随后虚线所示正常希浦冲动追上并融合完成全心室除极。'
       }
     });
 

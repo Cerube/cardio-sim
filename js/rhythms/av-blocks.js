@@ -52,22 +52,26 @@
       };
     });
 
-    const hisOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart - (v.isWideEscape ? 6 : 22), dur));
-    const purkOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart - 2, dur));
+    // Normal supraventricular conducted beats use His-Purkinje; low ventricular escape beats bypass anterograde His-Purkinje!
+    const conductedVBeats = vBeats.filter((v) => !v.isWideEscape);
+    const hasOnlyWideEscape = vBeats.length > 0 && conductedVBeats.length === 0;
+
+    const hisOnsets = conductedVBeats.map((v) => M.wrapTime(v.qrsStart - 22, dur));
+    const purkOnsets = conductedVBeats.map((v) => M.wrapTime(v.qrsStart - 2, dur));
     const vEndoOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + (v.isWideEscape ? 8 : 13), dur));
     const vEpiOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + (v.isWideEscape ? 42 : 34), dur));
-    const sepOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + 2, dur));
-    const rvOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + (v.isWideEscape ? 36 : 15), dur));
-    const lvOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + (v.isWideEscape ? 10 : 12), dur));
+    const sepOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + (v.isWideEscape ? 26 : 2), dur));
+    const rvOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + (v.isWideEscape ? 48 : 15), dur));
+    const lvOnsets = vBeats.map((v) => M.wrapTime(v.qrsStart + (v.isWideEscape ? 6 : 12), dur));
 
     const interWaves = pBeats.map((b) => ({ start: M.wrapTime(b.pStart - 6, dur), end: M.wrapTime(b.pStart + b.pDur * 0.54, dur), tail: 44 }));
     const bachWaves = pBeats.map((b) => ({ start: M.wrapTime(b.pStart - 2, dur), end: M.wrapTime(b.pStart + b.pDur * 0.68, dur), tail: 44 }));
 
-    const hisWaves = vBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 24, dur), end: M.wrapTime(v.qrsStart - 4, dur), tail: 34 }));
-    const lbbWaves = vBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 14, dur), end: M.wrapTime(v.qrsStart + 14, dur), tail: 40 }));
-    const rbbWaves = vBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 12, dur), end: M.wrapTime(v.qrsStart + 18, dur), tail: 40 }));
-    const purkLWaves = vBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 2, dur), end: M.wrapTime(v.qrsStart + v.qrsDur * 0.72, dur), tail: 52 }));
-    const purkRWaves = vBeats.map((v) => ({ start: M.wrapTime(v.qrsStart + (v.isWideEscape ? 24 : 0), dur), end: M.wrapTime(v.qrsStart + v.qrsDur * 0.8, dur), tail: 52 }));
+    const hisWaves = conductedVBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 24, dur), end: M.wrapTime(v.qrsStart - 4, dur), tail: 34 }));
+    const lbbWaves = conductedVBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 14, dur), end: M.wrapTime(v.qrsStart + 14, dur), tail: 40 }));
+    const rbbWaves = conductedVBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 12, dur), end: M.wrapTime(v.qrsStart + 18, dur), tail: 40 }));
+    const purkLWaves = conductedVBeats.map((v) => ({ start: M.wrapTime(v.qrsStart - 2, dur), end: M.wrapTime(v.qrsStart + v.qrsDur * 0.72, dur), tail: 52 }));
+    const purkRWaves = conductedVBeats.map((v) => ({ start: M.wrapTime(v.qrsStart, dur), end: M.wrapTime(v.qrsStart + v.qrsDur * 0.8, dur), tail: 52 }));
 
     const raContSpecs = pBeats.map((b) => ({ start: b.pStart + 28, peak: b.pStart + b.pDur + 8, end: b.pStart + b.pDur + 84 }));
     const laContSpecs = pBeats.map((b) => ({ start: b.pStart + 52, peak: b.pStart + b.pDur + 32, end: b.pStart + b.pDur + 108 }));
@@ -109,7 +113,8 @@
       for (let j = 0; j < vBeats.length; j++) {
         const v = vBeats[j];
         if (v.isWideEscape) {
-          mv += H.wideEctopicBeatAt(t, v.qrsStart, v.qrsDur, v.tDur, dur, 1);
+          // Lower-lateral LV escape propagates superior-rightward -> predominantly negative wide QRS in Lead II + discordant upright T wave
+          mv += H.wideEctopicBeatAt(t, v.qrsStart, v.qrsDur, v.tDur, dur, -1);
         } else {
           mv += H.narrowQRSAt(t, v.qrsStart, v.qrsDur, dur, 1);
           mv += H.tWaveAt(t, v.qrsStart + v.qrsDur + v.stDur, v.tDur, dur, 0.31);
@@ -131,8 +136,18 @@
           isPacemaker: false, upstrokeDur: 78, repolDur: 132, mdp: -62, threshold: -54, peak: 5, phase4Power: 1.6
         });
       }
-      if (channelId === 'his') return H.evalMultiFastAP(t, dur, hisOnsets, Object.assign({}, vBase, { peak: 32, notch: 12 }));
-      if (channelId === 'purkinje') return H.evalMultiFastAP(t, dur, purkOnsets, Object.assign({}, vBase, { peak: 35, notch: 4, dome: 9, phase2Dur: vBase.phase2Dur + 14 }));
+      if (channelId === 'his') {
+        if (hasOnlyWideEscape) {
+          return { mv: -90, norm: 0, phase: '4', phaseLabel: '阻滞未下传', isDepolarizing: false, isActive: false };
+        }
+        return H.evalMultiFastAP(t, dur, hisOnsets, Object.assign({}, vBase, { peak: 32, notch: 12 }));
+      }
+      if (channelId === 'purkinje') {
+        if (hasOnlyWideEscape) {
+          return { mv: -90, norm: 0, phase: '4', phaseLabel: '未走希浦通路', isDepolarizing: false, isActive: false };
+        }
+        return H.evalMultiFastAP(t, dur, purkOnsets, Object.assign({}, vBase, { peak: 35, notch: 4, dome: 9, phase2Dur: vBase.phase2Dur + 14 }));
+      }
       const endo = H.evalMultiFastAP(t, dur, vEndoOnsets, vBase);
       const epi = H.evalMultiFastAP(t, dur, vEpiOnsets, vEpiBase);
       return Object.assign({}, endo, { secondaryMv: epi.mv, secondaryNorm: epi.norm, secondaryPhase: epi.phase });
@@ -307,14 +322,14 @@
     const channels = H.cloneChannels({
       av: {
         ecgLink: 'PR间期显著延长至 >200 ms（无脱落）',
-        ionMechanism: '房室结慢反应传导进一步减慢，动作电位上升支拉长，导致 PR 段显著加长，但每个窦性 P波最终仍能 1:1 下传心室。'
+        ionMechanism: '房室结慢反应传导进一步减慢，动作电位上升支拉长，导致 PR 段及 PR 间期显著延长，但每个窦性 P波最终仍能 1:1 下传心室。'
       }
     });
 
     const segments = [
       { id: 'tp_pre', groupId: 'tp', label: 'TP段', shortLabel: 'TP', startMs: 0, endMs: pStart, color: '#64748b', title: 'TP段 · 舒张末期', electrical: '窦房结正常起搏准备。', mechanical: '全心舒张充盈。' },
       { id: 'p', groupId: 'p', label: 'P波', shortLabel: 'P波', startMs: pStart, endMs: pStart + pDur, color: '#fb923c', title: 'P波 · 正常窦性心房除极', electrical: '窦房结按时触发右、左心房除极，P波形态正常。', mechanical: '心房先于心室明显提前收缩排血。' },
-      { id: 'pr', groupId: 'pr', label: '显著延长PR段', shortLabel: `延长PR(${pr}ms)`, startMs: pStart + pDur, endMs: qrsStart, color: '#f43f5e', title: `一度房室阻滞核心特征 · PR间期延长至 ${pr} ms`, electrical: '电冲动在房室结内严重滞留缓慢爬行（房室结动作电位显著拉长），体表 PR 段明显超过正常上限（200 ms）。', mechanical: '心房收缩早已结束，心室延迟等待后才迎来激动。' },
+      { id: 'pr', groupId: 'pr', label: '显著延长PR段', shortLabel: `延长PR(${pr}ms)`, startMs: pStart + pDur, endMs: qrsStart, color: '#f43f5e', title: `一度房室阻滞核心特征 · PR间期延长至 ${pr} ms`, electrical: '电冲动在房室结内严重滞留缓慢爬行（房室结动作电位显著拉长），体表 PR 间期明显超过正常上限（200 ms）。', mechanical: '心房收缩早已结束，心室延迟等待后才迎来激动。' },
       { id: 'qrs', groupId: 'qrs', label: 'QRS波群', shortLabel: 'QRS', startMs: qrsStart, endMs: qrsStart + qrsDur, color: '#38bdf8', title: 'QRS波群 · 延迟但正常的 1:1 心室除极', electrical: '冲动最终穿过房室结进入正常希浦系统，形成正常窄 QRS 波群，无搏动脱落。', mechanical: '左右心室正常同步收缩。' },
       { id: 'st', groupId: 'st', label: 'ST段', shortLabel: 'ST段', startMs: qrsStart + qrsDur, endMs: qrsStart + qrsDur + stDur, color: '#a78bfa', title: 'ST段 · 心室平台期', electrical: '心室肌处于 2期平台期。', mechanical: '心室正常向主动脉与肺动脉射血。' },
       { id: 't', groupId: 't', label: 'T波', shortLabel: 'T波', startMs: qrsStart + qrsDur + stDur, endMs: qrsStart + qt, color: '#34d399', title: 'T波 · 正常心室复极', electrical: '心室肌 3期正常复极。', mechanical: '射血结束，半月瓣关闭。' },
@@ -419,7 +434,7 @@
     const channels = H.cloneChannels({
       his: {
         ecgLink: 'PR 恒定不变，但希浦系突发全或无阻滞脱落！',
-        ionMechanism: '病灶常位于房室结以下（希氏束或双侧束支），呈“全或无”传导特性：下传时 PR 恒定不变，突发受阻时第 3 搏完全不能下传心室，进展为三度阻滞风险高。'
+        ionMechanism: '病灶常位于房室结以下（希氏束内或双侧束支），呈“全或无”传导特性：下传时 PR 恒定不变（希氏束内阻滞 QRS 可接近正常，双束支水平常伴宽 QRS），突发受阻时第 3 搏完全脱落，进展为三度阻滞风险高。'
       }
     });
 
@@ -487,17 +502,25 @@
     const channels = H.cloneChannels({
       av: {
         ecgLink: '完全阻滞 ✕：所有心房冲动均无法下传心室',
-        ionMechanism: '房室交界区电传导完全中断，形成绝对双向/前向电屏障，窦房结与心室彻底失联。'
+        ionMechanism: '房室交界区电传导完全中断，形成绝对电屏障，窦房结与心室彻底失联。'
+      },
+      his: {
+        ecgLink: '前向传导中断（低位室性逸搏不经希氏束下传）',
+        ionMechanism: '窦性心房冲动在阻滞灶受阻无法进入希氏束；此处演示低位心室肌逸搏心律，故希氏束与束支不主导前向激动。'
+      },
+      purkinje: {
+        ecgLink: '未主导此次宽 QRS 室性逸搏',
+        ionMechanism: '低位心室异位起搏点直接经普通心室肌缓慢跨室扩布（未走希浦高速网），因此形成宽大畸形 QRS（138 ms）。'
       },
       ventricle: {
-        ecgLink: `室性逸搏心律 (${ventHR} BPM) · 宽大 QRS 与 P波毫无关联`,
-        ionMechanism: '低位心室起搏点被迫以 30~45 次/分缓慢自主发放逸搏激动，形成完全性“房室分离”——在心脏模型上可见心房快跳、心室慢跳各自为政！'
+        ecgLink: `低位室性逸搏 (${ventHR} BPM) · 宽大负向 QRS + 反向直立 T波`,
+        ionMechanism: '左室心尖侧壁低位起搏点以 30~48 次/分自主发放逸搏激动（向量背离 II 导联呈宽大负向 QRS、伴反向直立 T波），与 P波毫无关联，呈完全性“房室分离”！'
       }
     });
 
     const segments = [
       { id: 'p1_alone', groupId: 'p_alone', label: '独立窦性P波', shortLabel: '独立P1', startMs: 0, endMs: v1, color: '#fb923c', title: `完全房室分离 · 独立心房搏动 (房率 ${atrialHR} BPM)`, electrical: '窦房结按自己节奏触发 P波与左右心房收缩，但在房室结处被彻底阻断（红色✕），无法触发心室。', mechanical: '仅右/左心房收缩，心室仍在漫长等待自身逸搏。' },
-      { id: 'v1_esc', groupId: 'escape', label: '室性逸搏1', shortLabel: '室性逸搏1', startMs: v1, endMs: v1 + vQrsDur + vStDur + vTDur, color: '#f43f5e', title: `低位室性逸搏 (室率 ${ventHR} BPM) · 宽大畸形 QRS`, electrical: '心室低位起搏点自主发放冲动，与前方 P波无任何固定 PR 关系；P2 甚至会在 T波期间独立穿插出现。', mechanical: '左右心室缓慢而独立地收缩射血，心排血量明显偏低。' },
+      { id: 'v1_esc', groupId: 'escape', label: '室性逸搏1', shortLabel: '室性逸搏1', startMs: v1, endMs: v1 + vQrsDur + vStDur + vTDur, color: '#f43f5e', title: `低位室性逸搏 (室率 ${ventHR} BPM) · 宽大畸形 QRS`, electrical: '左室心尖侧壁低位起搏点自主发放冲动（不经希浦系统前向下传），II 导联呈宽大负向主波 QRS 与反向直立 T波，与前方 P波无任何固定 PR 关系。', mechanical: '左右心室缓慢而独立地收缩射血，心排血量明显偏低。' },
       { id: 'dissoc_mid', groupId: 'p_alone', label: '独立P波穿行', shortLabel: '独立P2/P3', startMs: v1 + vQrsDur + vStDur + vTDur, endMs: v2, color: '#f472b6', title: 'P-P 规则、R-R 规则，但两者毫无关联！', electrical: '可见连续的独立 P波按自身恒定周期规律出现，却完全无法驱动心室。', mechanical: '在心脏模型中直观呈现“心房跳心房的，心室跳心室的”房室分离奇观！' },
       { id: 'v2_esc', groupId: 'escape', label: '室性逸搏2', shortLabel: '室性逸搏2', startMs: v2, endMs: dur, color: '#f43f5e', title: '下一次独立室性逸搏', electrical: '心室以缓慢稳定的逸搏周期（R-R 恒定）维持最低限度泵血，属危急心律失常。', mechanical: '若偶遇心房与心室恰好同时收缩，可见剧烈大炮音与颈静脉搏动。' }
     ];
