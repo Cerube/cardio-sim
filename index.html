@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark" data-theme-mode="system">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>心电传导与动作电位交互图谱 · 窦性心律</title>
+  <script>
+    (function () {
+      try {
+        var m = localStorage.getItem('cardiosim-theme-mode') || 'system';
+        if (m !== 'light' && m !== 'dark' && m !== 'system') m = 'system';
+        var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = m === 'system' ? (dark ? 'dark' : 'light') : m;
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themeMode = m;
+        document.documentElement.style.colorScheme = resolved;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- =================================================================
+         TOP HEADER BAR (Clean single-row with folded Intervals & Theme Picker)
+         ================================================================= -->
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h4l2.5-6.5L12 19l3-9.5L17.5 12H22" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>心电传导与动作电位交互图谱</h1>
+          <span class="brand-sub">ECG 进度条 · 区域动作电位 · 心脏电机械可视化</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <!-- Rhythm Selector -->
+        <div class="control-group rhythm-group">
+          <label for="rhythm-select" class="control-label">心律</label>
+          <div class="select-wrap">
+            <select id="rhythm-select" class="rhythm-select" aria-label="选择心律模式"></select>
+          </div>
+          <span id="rhythm-badge" class="rhythm-badge is-normal">正常心律</span>
+        </div>
+
+        <!-- Physiological Heart Rate Slider -->
+        <div class="control-group hr-group">
+          <label for="hr-slider" class="control-label">心率</label>
+          <input id="hr-slider" type="range" min="60" max="100" step="1" value="75" class="hr-slider" aria-label="心率调节" />
+          <span class="hr-value"><strong id="hr-display">75</strong> <small>BPM</small></span>
+        </div>
+
+        <!-- Inline Clinical Intervals Strip (Always visible, never blocks ECG) -->
+        <div class="intervals-bar" aria-label="实时心电图间期参数">
+          <span class="int-item" title="RR 间期（正常 600–1000 ms）"><em>RR</em><b id="val-rr">800</b>ms</span>
+          <span class="int-item" title="PR 间期（正常 120–200 ms）"><em>PR</em><b id="val-pr">162</b>ms</span>
+          <span class="int-item" title="QRS 时限（正常 60–100 ms）"><em>QRS</em><b id="val-qrs">90</b>ms</span>
+          <span class="int-item" title="QT 间期（随心率动态缩放）"><em>QT</em><b id="val-qt">361</b>ms</span>
+          <span class="int-item" title="Bazett 校正 QT 间期（正常 <440–460 ms）"><em>QTc</em><b id="val-qtc">404</b>ms</span>
+        </div>
+
+        <!-- 3-Way Theme Switcher: 跟随系统 / 浅色 / 深色 -->
+        <div class="theme-switcher" role="radiogroup" aria-label="外观主题切换">
+          <button type="button" class="theme-btn" data-theme-pick="system" role="radio" aria-checked="true" title="跟随系统主题">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="3" width="20" height="14" rx="2" />
+              <path d="M8 21h8M12 17v4" />
+            </svg>
+            <span class="theme-btn-text">自动</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme-pick="light" role="radio" aria-checked="false" title="浅色主题">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+            <span class="theme-btn-text">浅色</span>
+          </button>
+          <button type="button" class="theme-btn" data-theme-pick="dark" role="radio" aria-checked="false" title="深色主题">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+            </svg>
+            <span class="theme-btn-text">深色</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- =================================================================
+         MAIN WORKSPACE (LEFT: HEART MODEL | RIGHT: ECG + ALIGNED APs)
+         ================================================================= -->
+    <main class="workspace">
+      <!-- LEFT PANEL: INTERACTIVE HEART MODEL -->
+      <section class="panel heart-panel" aria-label="心脏简化模型">
+        <div class="panel-toolbar">
+          <!-- View Switcher: 纵剖面 vs 正面观 -->
+          <div class="segmented-control" role="tablist" aria-label="心脏模型视角切换">
+            <button id="btn-view-long" class="seg-btn is-active" role="tab" aria-selected="true" data-view="longitudinal">
+              纵剖面
+            </button>
+            <button id="btn-view-ant" class="seg-btn" role="tab" aria-selected="false" data-view="anterior">
+              正面观
+            </button>
+          </div>
+
+          <!-- Collapsible Display Layers Trigger (folds all 6 visual layer switches) -->
+          <button id="btn-toggle-drawer" class="drawer-trigger" type="button" aria-expanded="false" aria-controls="layer-drawer" title="展开或折叠高光、传导、标注、搏动、血流与色带开关">
+            <svg class="drawer-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="4" y1="7" x2="20" y2="7" />
+              <line x1="4" y1="12" x2="20" y2="12" />
+              <line x1="4" y1="17" x2="20" y2="17" />
+              <circle cx="9" cy="7" r="2" fill="currentColor" />
+              <circle cx="15" cy="12" r="2" fill="currentColor" />
+              <circle cx="11" cy="17" r="2" fill="currentColor" />
+            </svg>
+            <span>显示图层</span>
+            <span id="drawer-active-count" class="drawer-count">6/6</span>
+            <svg class="drawer-chevron" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Collapsible Interactive Layer Toggles Drawer -->
+        <div id="layer-drawer" class="layer-drawer" aria-hidden="true">
+          <div class="layer-drawer-inner">
+            <div class="toggle-group">
+              <button id="toggle-highlight" class="toggle-pill is-on" type="button" aria-pressed="true" title="开启或关闭心房/心室活跃时的电激动高光 (快捷键 H)">
+                <span class="pill-dot dot-glow"></span>
+                <span>房室活跃高光</span>
+              </button>
+              <button id="toggle-conduction" class="toggle-pill is-on" type="button" aria-pressed="true" title="显示或隐藏心脏传导系统">
+                <span class="pill-dot dot-cond"></span>
+                <span id="toggle-conduction-label">传导系统</span>
+              </button>
+              <button id="toggle-labels" class="toggle-pill is-on" type="button" aria-pressed="true" title="显示或隐藏解剖标注">
+                <span>标注</span>
+              </button>
+              <button id="toggle-beat" class="toggle-pill is-on" type="button" aria-pressed="true" title="开启或关闭心肌机械搏动">
+                <span>搏动</span>
+              </button>
+              <button id="toggle-flows" class="toggle-pill is-on" type="button" aria-pressed="true" title="开启或关闭血管泵血流量箭头 (快捷键 F)">
+                <span class="pill-dot dot-flow"></span>
+                <span>血流</span>
+              </button>
+              <button id="toggle-bands" class="toggle-pill is-on" type="button" aria-pressed="true" title="显示或隐藏心电图与动作电位对齐波段色带">
+                <span class="pill-dot dot-band"></span>
+                <span>波段色带</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SVG Heart Viewport -->
+        <div class="heart-stage">
+          <div id="heart-container" class="heart-container"></div>
+          <!-- Floating hover inspector tooltip -->
+          <div id="heart-tooltip" class="heart-tooltip" role="tooltip" hidden>
+            <div class="tooltip-head">
+              <strong id="tooltip-title"></strong>
+              <span id="tooltip-mv" class="tooltip-mv"></span>
+            </div>
+            <p id="tooltip-desc"></p>
+          </div>
+        </div>
+
+        <!-- 4-Chamber Independent Live Status Strip -->
+        <div id="chamber-status-bar" class="chamber-status-bar" aria-label="四腔室独立实时状态">
+          <button type="button" class="chamber-card" data-chamber="ra" title="悬停聚焦右心房，点击跳至右房除极时刻">
+            <div class="cc-top">
+              <span class="cc-dot"></span>
+              <span class="cc-name">右心房 <em>RA</em></span>
+              <span class="cc-mv" id="cc-mv-ra">-85mV</span>
+            </div>
+            <div class="cc-bottom">
+              <span class="cc-state" id="cc-state-ra">静息舒张</span>
+              <span class="cc-bar"><i id="cc-bar-ra"></i></span>
+            </div>
+          </button>
+
+          <button type="button" class="chamber-card" data-chamber="la" title="悬停聚焦左心房，点击跳至左房除极时刻">
+            <div class="cc-top">
+              <span class="cc-dot"></span>
+              <span class="cc-name">左心房 <em>LA</em></span>
+              <span class="cc-mv" id="cc-mv-la">-85mV</span>
+            </div>
+            <div class="cc-bottom">
+              <span class="cc-state" id="cc-state-la">静息舒张</span>
+              <span class="cc-bar"><i id="cc-bar-la"></i></span>
+            </div>
+          </button>
+
+          <button type="button" class="chamber-card" data-chamber="rv" title="悬停聚焦右心室，点击跳至右室除极时刻">
+            <div class="cc-top">
+              <span class="cc-dot"></span>
+              <span class="cc-name">右心室 <em>RV</em></span>
+              <span class="cc-mv" id="cc-mv-rv">-90mV</span>
+            </div>
+            <div class="cc-bottom">
+              <span class="cc-state" id="cc-state-rv">静息舒张</span>
+              <span class="cc-bar"><i id="cc-bar-rv"></i></span>
+            </div>
+          </button>
+
+          <button type="button" class="chamber-card" data-chamber="lv" title="悬停聚焦左心室，点击跳至左室除极时刻">
+            <div class="cc-top">
+              <span class="cc-dot"></span>
+              <span class="cc-name">左心室 <em>LV</em></span>
+              <span class="cc-mv" id="cc-mv-lv">-90mV</span>
+            </div>
+            <div class="cc-bottom">
+              <span class="cc-state" id="cc-state-lv">静息舒张</span>
+              <span class="cc-bar"><i id="cc-bar-lv"></i></span>
+            </div>
+          </button>
+        </div>
+
+        <!-- Active Phase / Channel Physiological Insight Footer -->
+        <div class="insight-card" id="insight-card">
+          <div class="insight-header">
+            <span id="insight-badge" class="insight-badge">P波</span>
+            <h2 id="insight-title" class="insight-title">P波 · 左右心房除极</h2>
+            <span id="insight-range" class="insight-range">70 – 160 ms</span>
+          </div>
+          <p id="insight-electrical" class="insight-body"></p>
+          <p id="insight-mechanical" class="insight-mech"></p>
+          <div class="heart-legend">
+            <span class="legend-item"><i class="swatch swatch-vein"></i>静脉血</span>
+            <span class="legend-item"><i class="swatch swatch-artery"></i>动脉血</span>
+            <span class="legend-item"><i class="swatch swatch-cond"></i>电传导</span>
+            <span class="legend-item"><i class="swatch swatch-glow"></i>活跃高光</span>
+            <span class="legend-item legend-flow"><i class="flow-cue">▸/≫</i>血流强弱</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: ECG PROGRESS BAR + SYNCHRONIZED ACTION POTENTIALS -->
+      <section class="panel telemetry-panel" aria-label="心电图进度条与各部位动作电位">
+        <!-- ECG PROGRESS BAR ROW -->
+        <div class="ecg-block">
+          <div class="ecg-gutter">
+            <div class="gutter-head">
+              <span class="ecg-lead-tag">Lead II</span>
+              <span class="gutter-title">心电图进度条</span>
+            </div>
+            <div class="ecg-live-stats">
+              <div class="stat-main">
+                <span id="ecg-time-now" class="mono-num">0</span>
+                <span class="mono-unit">/ <span id="ecg-time-total">800</span> ms</span>
+              </div>
+              <div class="stat-row">
+                <span id="ecg-mv-now" class="ecg-mv-val">0.00 mV</span>
+                <span id="ecg-wave-pill" class="ecg-wave-pill">TP段</span>
+              </div>
+            </div>
+            <div class="scrub-hint">← 拖动或点击心电图定位进度 →</div>
+          </div>
+
+          <div class="ecg-canvas-wrap">
+            <canvas id="ecg-canvas" class="interactive-canvas" aria-label="可拖拽心电图进度条"></canvas>
+          </div>
+        </div>
+
+        <!-- CLEAN ALIGNMENT SUB-BAR (No redundant buttons!) -->
+        <div class="ap-subheader">
+          <div class="ap-subheader-left">
+            <span class="ap-section-title">心脏各部位跨膜动作电位</span>
+            <span class="ap-section-sub">与上方心电图时间轴 1:1 对齐</span>
+          </div>
+          <div class="ap-subheader-right">
+            <span class="ap-tip">悬停通道联动心脏部位 · 支持直接拖拽</span>
+          </div>
+        </div>
+
+        <!-- STACKED ACTION POTENTIAL CHANNELS (6 ROWS ALIGNED TO ECG X-AXIS) -->
+        <div class="ap-block">
+          <div id="ap-headers" class="ap-headers"></div>
+          <div class="ap-canvas-wrap">
+            <canvas id="ap-canvas" class="interactive-canvas" aria-label="心脏各部位动作电位同步曲线"></canvas>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- =================================================================
+         BOTTOM PLAYBACK & WAVE-JUMP CONTROL DOCK (Streamlined + Folded Controls)
+         ================================================================= -->
+    <footer class="control-dock">
+      <div class="dock-left">
+        <!-- Primary Play/Pause -->
+        <button id="btn-play" class="play-btn" type="button" title="播放 / 暂停 (Space)">
+          <svg id="icon-play" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="display:none"><path d="M8 5v14l11-7L8 5Z"/></svg>
+          <svg id="icon-pause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M6 5h4v14H6V5Zm8 0h4v14h-4V5Z"/></svg>
+          <span id="btn-play-label">暂停</span>
+        </button>
+
+        <!-- Collapsible Speed Picker Popover (folds 4 speed buttons into 1 pill) -->
+        <div class="popover-anchor" data-popover-root>
+          <button id="btn-speed-popover" class="compact-trigger" type="button" aria-expanded="false" aria-controls="popover-speed" title="调整播放倍速">
+            <span class="trigger-muted">倍速</span>
+            <strong id="speed-current-label" class="mono-inline">0.25x</strong>
+            <svg class="trigger-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="m18 15-6-6-6 6" />
+            </svg>
+          </button>
+
+          <div id="popover-speed" class="ui-popover popover-up popover-align-left popover-narrow" role="menu" aria-label="播放速度选项" hidden>
+            <div class="popover-title">选择播放倍速</div>
+            <div class="speed-menu">
+              <button class="speed-btn" data-speed="0.1" type="button"><span>0.1x</span><small>超慢精看</small></button>
+              <button class="speed-btn is-active" data-speed="0.25" type="button"><span>0.25x</span><small>推荐观察</small></button>
+              <button class="speed-btn" data-speed="0.5" type="button"><span>0.5x</span><small>半速演示</small></button>
+              <button class="speed-btn" data-speed="1" type="button"><span>1.0x</span><small>实时心率</small></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Collapsible Fine-Control & Shortcuts Popover (folds Step Back/Fwd, Reset, Shortcuts) -->
+        <div class="popover-anchor" data-popover-root>
+          <button id="btn-more-popover" class="compact-trigger" type="button" aria-expanded="false" aria-controls="popover-more" title="展开步进微调、重置与快捷键说明">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="1" />
+              <circle cx="19" cy="12" r="1" />
+              <circle cx="5" cy="12" r="1" />
+            </svg>
+            <span>微调</span>
+          </button>
+
+          <div id="popover-more" class="ui-popover popover-up popover-align-left" role="region" aria-label="步进微调与快捷键" hidden>
+            <div class="popover-title">逐帧微调</div>
+            <div class="step-actions">
+              <button id="btn-step-back" class="step-action-btn" type="button" title="后退 5 ms (←)">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M15.5 5.5 9 12l6.5 6.5V5.5ZM7 6h2v12H7V6Z"/></svg>
+                <span>-5 ms</span>
+              </button>
+              <button id="btn-step-fwd" class="step-action-btn" type="button" title="前进 5 ms (→)">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M8.5 5.5 15 12l-6.5 6.5V5.5ZM15 6h2v12h-2V6Z"/></svg>
+                <span>+5 ms</span>
+              </button>
+              <button id="btn-reset" class="step-action-btn" type="button" title="重置到心动周期起点">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+                <span>重置</span>
+              </button>
+            </div>
+            <div class="popover-divider"></div>
+            <div class="popover-title">键盘快捷键</div>
+            <ul class="shortcut-list">
+              <li><kbd>Space</kbd><span>播放 / 暂停</span></li>
+              <li><kbd>←</kbd><kbd>→</kbd><span>步进 5 ms（Shift 20 ms）</span></li>
+              <li><kbd>V</kbd><span>切换纵剖面 / 正面观</span></li>
+              <li><kbd>H</kbd><span>开关房室活跃高光</span></li>
+              <li><kbd>F</kbd><span>开关血管血流箭头</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="dock-right">
+        <span class="dock-label">波段快跳</span>
+        <div id="wave-jump-bar" class="wave-jump-bar" role="group" aria-label="心电图波段快捷跳转"></div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Core & Extensible Rhythm Modules -->
+  <script src="js/core/math.js"></script>
+  <script src="js/core/theme.js"></script>
+  <script src="js/core/rhythm-registry.js"></script>
+  <script src="js/rhythms/rhythm-helpers.js"></script>
+  <script src="js/rhythms/sinus-rhythm.js"></script>
+  <script src="js/rhythms/sinus-arrhythmias.js"></script>
+  <script src="js/rhythms/supraventricular.js"></script>
+  <script src="js/rhythms/av-blocks.js"></script>
+  <script src="js/rhythms/conduction-abnormalities.js"></script>
+  <script src="js/rhythms/ventricular.js"></script>
+  <!-- Interactive Visualization Components -->
+  <script src="js/components/heart-svg.js"></script>
+  <script src="js/components/ecg-scrubber.js"></script>
+  <script src="js/components/ap-panel.js"></script>
+  <!-- Main Application Controller -->
+  <script src="js/app.js"></script>
+</body>
+</html>
