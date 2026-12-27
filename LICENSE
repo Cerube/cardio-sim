@@ -1,0 +1,98 @@
+================================================================================
+CardioSim (心电传导与动作电位交互图谱) — Dual License & Disclaimer Notice
+Copyright (c) 2026 Cerube
+================================================================================
+
+This repository is licensed under a dual non-commercial licensing structure:
+
+  1. Source Code (HTML / CSS / JavaScript logic)       -> MIT Non-Commercial (MIT-NC)
+  2. Original Medical Copy & Custom SVG Illustrations  -> CC BY-NC-SA 4.0
+
+If you wish to use any part of this project for commercial purposes (including
+paid courses, commercial medical education platforms, commercial software/apps,
+or paid derivative products), please contact the copyright holder in advance
+for written authorization.
+
+
+--------------------------------------------------------------------------------
+PART 1: SOURCE CODE — MIT NON-COMMERCIAL LICENSE (MIT-NC)
+--------------------------------------------------------------------------------
+Applies to all program source code files (HTML structure, CSS stylesheets, and
+JavaScript application/animation/waveform logic, excluding the original medical
+texts and custom SVG anatomical artwork covered under Part 2).
+
+Copyright (c) 2026 Cerube
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated code files (the "Software"), to deal in the
+Software strictly for NON-COMMERCIAL purposes — including personal study,
+academic research, and non-profit classroom or hospital educational use —
+with the rights to use, copy, modify, merge, publish, and distribute copies
+of the Software, subject to the following conditions:
+
+1. Attribution & Notice Preservation:
+   The above copyright notice, this permission notice, and the disclaimers in
+   Part 3 shall be included in all copies or substantial portions of the Software.
+
+2. Non-Commercial Restriction:
+   You may NOT use, sell, sublicense, host, bundle, or otherwise exploit the
+   Software, in whole or in part, for commercial advantage or monetary
+   compensation (including commercial training platforms, paid courses, or
+   proprietary commercial products) without prior written permission from the
+   copyright holder.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, MEDICAL ACCURACY, AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+
+--------------------------------------------------------------------------------
+PART 2: ORIGINAL MEDICAL COPY & SVG ARTWORK — CC BY-NC-SA 4.0
+--------------------------------------------------------------------------------
+Applies to all original medical/electrophysiology explanatory copy, clinical
+rhythm descriptions, annotations, documentation, and custom anatomical heart,
+conduction-system, valve, and hemodynamic SVG illustrations (including artwork
+defined in `js/components/heart-svg.js`, rhythm explanations in `js/rhythms/`,
+and `README.md`).
+
+Licensed under the Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+International License (CC BY-NC-SA 4.0).
+
+Under this license, you are free to:
+  - Share: copy and redistribute the material in any medium or format.
+  - Adapt: remix, transform, and build upon the material.
+
+Under the following terms:
+  - Attribution (BY): You must give appropriate credit (Cerube / CardioSim),
+    provide a link to the license, and indicate if changes were made.
+  - NonCommercial (NC): You may not use the material for commercial purposes.
+  - ShareAlike (SA): If you remix, transform, or build upon the material, you
+    must distribute your contributions under the same CC BY-NC-SA 4.0 license.
+
+Full legal code:
+  https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+
+--------------------------------------------------------------------------------
+PART 3: MEDICAL EDUCATION & AI-ASSISTED GENERATION DISCLAIMER
+--------------------------------------------------------------------------------
+1. Medical & Educational Disclaimer:
+   CardioSim is a simplified schematic visualization created solely for
+   educational, self-study, and science-communication purposes. It is NOT a
+   medical device, has NOT undergone clinical or regulatory validation, and
+   MUST NOT be used for clinical diagnosis, patient monitoring, triage,
+   treatment planning, or any other medical decision-making. Any clinical
+   questions or health decisions must be directed to qualified physicians and
+   authoritative medical textbooks/guidelines.
+
+2. AI-Assisted Generation Notice:
+   Portions of the front-end code, parametric waveform models, SVG artwork,
+   and medical educational descriptions in this project were drafted with the
+   assistance of generative AI tools and subsequently reviewed and refined by
+   the author. Despite careful electrophysiology self-audits, simplified models
+   or residual inaccuracies may exist. Contributions and corrections from
+   clinicians and educators are warmly welcomed.

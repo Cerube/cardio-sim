@@ -134,6 +134,10 @@
         {
           btn: document.getElementById('btn-more-popover'),
           panel: document.getElementById('popover-more')
+        },
+        {
+          btn: document.getElementById('btn-legal-popover'),
+          panel: document.getElementById('popover-legal')
         }
       ],
       waveJumpBar: document.getElementById('wave-jump-bar')
